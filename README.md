@@ -1,17 +1,17 @@
-# ÅÅ°æÏÂÁÏ
+ï»¿# æ’ç‰ˆä¸‹æ–™
 
 ## Requirements
 
 * CMake
 * Visual Studio 2022+
 
-## ÏîÄ¿½á¹¹¼ò½é
+## é¡¹ç›®ç»“æ„ç®€ä»‹
 
-assetsÖĞ°üº¬²âÊÔdxfÎÄ¼ş
+assetsä¸­åŒ…å«æµ‹è¯•dxfæ–‡ä»¶
 
-µÚÈı·½ÒÀÀµÔÚincludeÎÄ¼ş¼ĞÖĞ
+ç¬¬ä¸‰æ–¹ä¾èµ–åœ¨includeæ–‡ä»¶å¤¹ä¸­
 
-collision_detectionÖ÷Òªº¬¼¸ºÎÅö×²¼ì²âËã·¨(quadtree, util, »ù´¡¼¸ºÎÄ£¿égeometry)¡¢µ¼Èëµ¼³öÄ£¿é(io, probs/bpp/io)¡¢
-°å²Ä²¼¾ÖÄ£¿é(entities, probs/bpp/entities)µÈ
+collision_detectionä¸»è¦å«å‡ ä½•ç¢°æ’æ£€æµ‹ç®—æ³•(quadtree, util, åŸºç¡€å‡ ä½•æ¨¡å—geometry)ã€å¯¼å…¥å¯¼å‡ºæ¨¡å—(io, probs/bpp/io)ã€
+æ¿æå¸ƒå±€æ¨¡å—(entities, probs/bpp/entities)ç­‰
 
-lbfÖ÷ÒªÎªÆô·¢Ê½½â¹¹½¨Ëã·¨£¬º¬main.cpp
+lbfä¸»è¦ä¸ºå¯å‘å¼è§£æ„å»ºç®—æ³•ï¼Œå«main.cpp
