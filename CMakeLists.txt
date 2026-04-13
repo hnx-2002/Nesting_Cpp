@@ -15,12 +15,6 @@ target_include_directories(g_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include/C
 "${CMAKE_CURRENT_SOURCE_DIR}/include/Clipper2-main/CPP/include")
 target_link_directories(g_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include/libdxfrw-master/build/Debug" 
 "${CMAKE_CURRENT_SOURCE_DIR}/include/Clipper2-main/CPP/build/Debug")
-#target_include_directories(g_test PRIVATE "D:\\packages\\spdlog-1.x\\include")
-#target_include_directories(g_test PRIVATE "D:\\packages\\json")
-#target_include_directories(g_test PRIVATE "D:\\packages\\libdxfrw-master\\src")
-#target_link_directories(g_test PRIVATE "D:\\packages\\libdxfrw-master\\build\\Debug")
-#target_include_directories(g_test PRIVATE "D:\\packages\\Clipper2-main\\CPP\\include")
-#target_link_directories(g_test PRIVATE "D:\\packages\\Clipper2-main\\CPP\\build\\Debug")
 target_link_libraries(g_test Clipper2 dxfrw)
 target_compile_options(g_test PRIVATE /utf-8)
 
