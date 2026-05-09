@@ -9,7 +9,7 @@
 #include <limits>
 #include <utility>
 
-#include <iostream>
+#include <spdlog/spdlog.h>
 
 #include <clipper2/clipper.h>
 
@@ -37,6 +37,7 @@ struct ShapeModifyConfig {
     std::optional<float> simplify_tolerance;// If undefined, no simplification is performed.
     // Offset by which to inflate or deflate the polygon.
     std::optional<float> offset;// If undefined, no offset is applied.
+    std::optional<float> cont_offset; // container offset
     /// Definition for narrow concavities that can be closed by a straight edge.
     /// Defined as a tuple of (max_distance_ratio, max_area_ratio) where:
     /// - max_distance_ratio: maximum distance between two vertices of a polygon to consider it a narrow concavity, defined as a fraction of the item's diameter.
@@ -133,8 +134,8 @@ calculate_intersection_in_front(const Edge& l1, const Edge& l2) {
     const float u_nom =
         (x2 - x4) * (y2 - y1) - (y2 - y4) * (x2 - x1);
 
-    constexpr float EPS = 1e-7f;
-    if (std::abs(denom) < EPS)
+    //constexpr float EPS = 1e-7f;
+    if (std::abs(denom) < 0)
         return std::nullopt; // parallel or degenerate
 
     const float t = t_nom / denom;
@@ -352,7 +353,7 @@ SPolygon simplify_shape(
     for (std::size_t iter = 0; iter < shape.n_vertices(); ++iter) {
         if (n < 4) break;
         if (mode == ShapeModifyMode::Deflate) {
-            std::reverse(corners.begin(), corners.end());
+            std::reverse(corners.begin(), corners.begin() + n);
             for (auto& c : corners) c.flip();
         }
         std::vector<Candidate> candidates;
@@ -402,10 +403,7 @@ SPolygon simplify_shape(
                 std::abs(new_area - original_area) / original_area;
 
             if (area_delta <= max_area_change_ratio) {
-#ifndef NDEBUG
-                std::cout << "[PS] executed simplification, area change = "
-                    << area_delta * 100.0f << "%" << std::endl;
-#endif
+                spdlog::debug("[PS] executed simplification, area change = {:.2f}%", area_delta * 100.0f);
                 ref_points = std::move(new_shape);
                 rebuild_corners();
             }
@@ -421,15 +419,11 @@ SPolygon simplify_shape(
     SPolygon simpl_shape = SPolygon::new_polygon(ref_points);
 
     if (simpl_shape.n_vertices() < shape.n_vertices()) {
-        std::cout<<"[PS] simplified from "
-            << shape.n_vertices() << " to "
-            << simpl_shape.n_vertices()
-            << " edges with "
-            << (simpl_shape.area - shape.area) / shape.area * 100.0f
-            << "% area difference" << std::endl;
+        spdlog::info("[PS] simplified from {} to {} edges with {:.3f}% area difference", 
+            shape.n_vertices(), simpl_shape.n_vertices(), (simpl_shape.area - shape.area) / shape.area * 100.0f);
     }
     else {
-        std::cout << "[PS] no simplification possible within area change constraints" << std::endl;
+        spdlog::info("[PS] no simplification possible within area change constraints");
     }
 
     return simpl_shape;
@@ -457,15 +451,11 @@ PolygonWithHoles simplify_shape(
     PolygonWithHoles simpl_shape = PolygonWithHoles::new_polygon(simpl_outer, simpl_holes);
 
     if (simpl_shape.n_vertices() < shape.n_vertices()) {
-        std::cout << "[PS] simplified from "
-            << shape.n_vertices() << " to "
-            << simpl_shape.n_vertices()
-            << " edges with "
-            << (simpl_shape.area - shape.area) / shape.area * 100.0f
-            << "% area difference" << std::endl;
+        spdlog::info("[PS] simplified from {} to {} edges with {:.3f}% area difference",
+            shape.n_vertices(), simpl_shape.n_vertices(), (simpl_shape.area - shape.area) / shape.area * 100.0f);
     }
     else {
-        std::cout << "[PS] no simplification possible within area change constraints" << std::endl;
+        spdlog::info("[PS] no simplification possible within area change constraints");
     }
 
     return simpl_shape;
@@ -518,7 +508,7 @@ SPolygon offset_shape(const SPolygon& sp, ShapeModifyMode mode, float distance) 
         throw std::runtime_error("Offset resulted in an empty polygon");
     }
     if (solution.size() > 1) {
-        std::cout << "Warning: Offset resulted in multiple polygons, taking first.\n";
+        spdlog::warn("Offset resulted in multiple polygons, taking the first one.");
         auto best = std::max_element(
             solution.begin(),
             solution.end(),
@@ -769,16 +759,14 @@ SPolygon close_narrow_concavities(
 
             std::ptrdiff_t start = static_cast<std::ptrdiff_t>(i) + 1;
             std::ptrdiff_t end = static_cast<std::ptrdiff_t>(j) - 1;
-#ifndef NDEBUG
-            std::cout<<"[PS] closing concavity between points (idx: "
-                << i << ", (" << shape.vertex(i).x << "," << shape.vertex(i).y
-                << ") and (idx: "
-                << j << ", (" << shape.vertex(j).x << "," << shape.vertex(j).y
-                << ") with edge length "
-                << Edge::try_new(shape.vertex(i), shape.vertex(j)).length()
-                << " (" << calc_vert_elim(i, j)
-                << " vertices eliminated)" << std::endl;
-#endif
+
+            spdlog::debug(
+                "[PS] closing concavity between points (idx: {}, ({}, {})) and (idx: {}, ({}, {})) with edge length {:.3f} ({} vertices eliminated)",
+                i, shape.vertex(i).x, shape.vertex(i).y,
+                j, shape.vertex(j).x, shape.vertex(j).y,
+                Edge::try_new(shape.vertex(i), shape.vertex(j)).length(),
+                calc_vert_elim(i, j)
+                );
             if (start <= end) {
                 // if j does not wrap around the shape
                 ref_points.erase(
@@ -813,18 +801,14 @@ SPolygon close_narrow_concavities(
     }
 
     if (n_concav_closed > 0) {
-#ifndef NDEBUG
-        std::cout<<"[PS] [EXPERIMENTAL] closed "
-            << n_concav_closed
-            << " concavities closer than "
-            << cutoff_distance_ratio * 100.0f
-            << "% of diameter, and "
-            << cutoff_area_ratio * 100.0f
-            << "% area change, reducing vertices from "
-            << orig.n_vertices()
-            << " to "
-            << shape.n_vertices() << std::endl;
-#endif
+        spdlog::info(
+            "[PS] [EXPERIMENTAL] closed {} concavities closer than {:.3f}% of diameter and less than {:.3f}% of area, reducing vertices from {} to {}",
+            n_concav_closed,
+            cutoff_distance_ratio * 100.0f,
+            cutoff_area_ratio * 100.0f,
+            orig.n_vertices(),
+            shape.n_vertices()
+            );
     }
 
     return shape;

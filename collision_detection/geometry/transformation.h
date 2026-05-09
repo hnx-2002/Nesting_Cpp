@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <cmath>
 #include <cassert>
@@ -9,8 +9,8 @@ class Transformation {
 public:
     using scalar = float;
 
-    scalar c;   // cos¦È
-    scalar s;   // sin¦È
+    scalar c;   // cosÎ¸
+    scalar s;   // sinÎ¸
     scalar tx;
     scalar ty;
 
@@ -170,7 +170,21 @@ public:
         return !(*this == other);
     }
 
-    // Normalizes rotation to [0, 2¦Ð)
+    friend DTransformation operator+(DTransformation lhs, DTransformation rhs) {
+        lhs.rotation += rhs.rotation;
+        lhs.translation_x += rhs.translation_x;
+        lhs.translation_y += rhs.translation_y;
+        return lhs;
+    }
+
+    friend DTransformation operator-(DTransformation lhs, DTransformation rhs) {
+        lhs.rotation -= rhs.rotation;
+        lhs.translation_x -= rhs.translation_x;
+        lhs.translation_y -= rhs.translation_y;
+        return lhs;
+    }
+
+    // Normalizes rotation to [0, 2Ï€)
     static float normalize_rotation(float r) noexcept {
         float v = std::fmod(r, TWO_PI);
         return (v < 0) ? v + TWO_PI : v;
@@ -180,8 +194,6 @@ private:
     static constexpr float TWO_PI = 2.0 * std::numbers::pi_v<float>;
 
     static constexpr float RAD_TO_DEG = 180.0 / std::numbers::pi_v<float>;
-    static constexpr float EPS = 1e-7f;
-
     static inline void assert_finite(float v) noexcept {
 #ifndef NDEBUG
         assert(std::isfinite(v));
@@ -196,7 +208,7 @@ private:
 inline std::ostream& operator<<(std::ostream& os, const DTransformation& d) {
     os << "r: "
         << (d.rotation * 180.0f / std::numbers::pi_v<float>)
-        << "¡ã, t: ("
+        << "Â°, t: ("
         << d.translation_x << ", "
         << d.translation_y << ")";
     return os;

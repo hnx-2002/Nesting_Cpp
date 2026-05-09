@@ -1,6 +1,5 @@
 #pragma once
 
-#include <iostream>
 #include <vector>
 #include <string>
 #include <algorithm>
@@ -8,12 +7,16 @@
 #include <nlohmann/json.hpp>
 #include <numbers>
 
+#include "spdlog/spdlog.h"
+#include "spdlog/fmt/bundled/ranges.h"
+
 #include "io/ext_repr.h"
 
 constexpr float JOIN_EPSILON = 0.01f;   // Tolerance for snapping endpoints
 constexpr float JOIN_EPSILON_SQ = JOIN_EPSILON * JOIN_EPSILON;
 constexpr int ARC_SAMPLES = 12;         // Segments per 90 degrees of arc
-
+//maximum allowable distance between the true curve and the linear segment for arcs and circles
+constexpr float MAX_CHORD_ERROR = 0.1f;//0.05f;//1.0f;//0.02f;
 // Helper: Calculate signed area to determine winding order and size
 float calculateArea(const ExtSPolygon& poly) {
     float area = 0.0f;
@@ -65,7 +68,7 @@ std::vector<ExtSPolygon> stitchSegments(std::vector<RawSegment>& segments) {
                     added = true;
                 }
 
-                if (added) {
+                if (added && current_loop.vertices.size() >= 4) {
                     tip = current_loop.vertices.back();
                     // Check if we closed the loop
                     if (get_dist(tip, current_loop.vertices.front()) < JOIN_EPSILON_SQ) {
@@ -79,10 +82,12 @@ std::vector<ExtSPolygon> stitchSegments(std::vector<RawSegment>& segments) {
         } while (added);
         if (!added) {
             if (get_dist(current_loop.vertices.back(), current_loop.vertices.front()) >= JOIN_EPSILON_SQ) {
-                std::cout << "Warning: Not closed shape detected!\n";
-                for (const auto& v : current_loop.vertices) {
-                    std::cout << v.first << ", " << v.second << std::endl;
-                }
+                spdlog::warn("Not closed shape detected!");
+                // This will print the vertices in a readable format like: [(x1, y1), (x2, y2)]
+                spdlog::info("Vertices: {}", current_loop.vertices);
+                //for (const auto& v : current_loop.vertices) {
+                //    std::cout << v.first << ", " << v.second << std::endl;
+                //}
             }
         }
     next_chain:;
@@ -181,10 +186,40 @@ std::pair<float, float> evaluateSpline(const DRW_Spline* data, double u) {
     };
 }
 
+struct ArcParams {
+    double x, y, r, start, end;
+
+    // Helper to compare with epsilon
+    bool isDuplicate(const DRW_Arc& other, double eps = 1e-4) const {
+        return std::abs(x - other.basePoint.x) < eps &&
+            std::abs(y - other.basePoint.y) < eps &&
+            std::abs(r - other.radious) < eps &&
+            std::abs(start - other.staangle) < eps &&
+            std::abs(end - other.endangle) < eps;
+    }
+};
+
+struct CircleParams {
+    double x, y, r;
+    bool isDuplicate(const DRW_Circle& other, double eps = 1e-4) const {
+        return std::abs(x - other.basePoint.x) < eps &&
+            std::abs(y - other.basePoint.y) < eps &&
+            std::abs(r - other.radious) < eps;
+    }
+};
+
 // DXF Interface implementation
 class DxfToPolygonReader : public DRW_Interface {
 public:
+    //std::map<unsigned int, std::vector<RawSegment>> raw_segments;
     std::vector<RawSegment> raw_segments;
+    std::vector<ArcParams> processedArcs;
+    std::vector<CircleParams> processedCircles;
+
+    DxfToPolygonReader() {
+        //raw_segments.reserve(4);
+        processedArcs.reserve(6);
+    }
 
     // We focus on LWPolylines (Modern 2D polylines)
     void addLWPolyline(const DRW_LWPolyline& pl) override {
@@ -241,6 +276,14 @@ public:
     void addLine(const DRW_Line& l) override {
         // Ignore Paper Space (space 0 = Model, 1 = Paper/Layout)
         //if (l.space != 0) return;
+        // Convert layer name to uppercase for a robust check
+        //std::string layer = l.layer;
+        //std::transform(layer.begin(), layer.end(), layer.begin(), ::toupper);
+        //if (dimensionBlockHandles.find(l.parentHandle) != dimensionBlockHandles.end()) {
+        //    return;// This line belongs to a dimension, skip it!
+        //}
+        if (std::abs(l.basePoint.z) > 1e-4 || std::abs(l.secPoint.z) > 1e-4)
+            return;
         raw_segments.push_back({
             {(float)l.basePoint.x, (float)l.basePoint.y},
             {(float)l.secPoint.x, (float)l.secPoint.y}
@@ -248,19 +291,51 @@ public:
     }
 
     void addArc(const DRW_Arc& data) override {
+        // 1. Check if we've seen this arc before
+        for (const auto& seen : processedArcs) {
+            if (seen.isDuplicate(data)) {
+                return; // Skip this arc entirely
+            }
+        }
+
+        // 2. If not a duplicate, save it to the list
+        processedArcs.push_back({
+            data.basePoint.x,
+            data.basePoint.y,
+            data.radious,
+            data.staangle,
+            data.endangle
+            });
+
         float start = data.staangle;// *std::numbers::pi_v<float> / 180.0f;
         float end = data.endangle;// *std::numbers::pi_v<float> / 180.0f;
         if (end < start) end += 2 * std::numbers::pi_v<float>;
+        float sweep = std::abs(end - start);
+        const int MIN_STEPS = 2;
+        const int MAX_STEPS = 100; // Safety cap for very large radii
 
-        int steps = std::max(2, static_cast<int>(std::abs(end - start) / (std::numbers::pi_v<float> / 2.0) * ARC_SAMPLES));
+        //int steps = std::max(2, static_cast<int>(std::abs(end - start) / (std::numbers::pi_v<float> / 2.0) * ARC_SAMPLES));
+        int steps;
+        if (data.radious <= MAX_CHORD_ERROR) {
+            // If the radius is smaller than our tolerance, 2 segments are plenty
+            steps = MIN_STEPS;
+        }
+        else {
+            // Calculate the angle per step that maintains our MAX_CHORD_ERROR
+            // Derived from: error = r * (1 - cos(theta/2))
+            float idealStepAngle = 2.0f * std::acos(1.0f - (MAX_CHORD_ERROR / (float)data.radious));
 
+            steps = static_cast<int>(std::ceil(sweep / idealStepAngle));
+            steps = std::clamp(steps, MIN_STEPS, MAX_STEPS);
+        }
         std::pair<float, float> prev_p = {
             (float)(data.basePoint.x + data.radious * std::cos(start)),
             (float)(data.basePoint.y + data.radious * std::sin(start))
         };
+        raw_segments.reserve(raw_segments.size() + steps);
 
         for (int i = 1; i <= steps; ++i) {
-            float t = start + (end - start) * (float(i) / steps);
+            float t = start + sweep * (float(i) / steps);
             std::pair<float, float> curr_p = {
                 (float)(data.basePoint.x + data.radious * std::cos(t)),
                 (float)(data.basePoint.y + data.radious * std::sin(t))
@@ -282,7 +357,7 @@ public:
         int segments_count = data->ncontrol * 8;
 
         std::pair<float, float> prev_p = evaluateSpline(data, u_start);
-
+        raw_segments.reserve(raw_segments.size() + segments_count);
         for (int i = 1; i <= segments_count; ++i) {
             double u = u_start + (u_end - u_start) * (double(i) / segments_count);
 
@@ -305,7 +380,44 @@ public:
     }
 
     // Ignored entities for 2D nesting
-    void addCircle(const DRW_Circle&) override {}
+    void addCircle(const DRW_Circle& data) override {
+        // 1. Duplicate Detection
+        for (const auto& seen : processedCircles) {
+            if (seen.isDuplicate(data)) return;
+        }
+        processedCircles.push_back({ data.basePoint.x, data.basePoint.y, data.radious });
+
+        // 2. Adaptive Step Calculation (Chordal Error)
+        int steps;
+
+        if (data.radious <= MAX_CHORD_ERROR) {
+            steps = 4; // Minimal segments for tiny circles
+        }
+        else {
+            float angle_step = 2.0f * std::acos(1.0f - (MAX_CHORD_ERROR / (float)data.radious));
+            steps = static_cast<int>(std::ceil(2.0f * std::numbers::pi_v<float> / angle_step));
+
+            // Clamp steps to a reasonable range (min 8, max 128 for performance)
+            steps = std::clamp(steps, 8, 128);
+        }
+
+        // 3. Generate Segments
+        float start_p_x = (float)(data.basePoint.x + data.radious);
+        float start_p_y = (float)data.basePoint.y;
+        std::pair<float, float> prev_p = { start_p_x, start_p_y };
+        raw_segments.reserve(raw_segments.size() + steps);
+        for (int i = 1; i <= steps; ++i) {
+            float t = 2.0f * std::numbers::pi_v<float> *(float(i) / steps);
+            std::pair<float, float> curr_p = {
+                (float)(data.basePoint.x + data.radious * std::cos(t)),
+                (float)(data.basePoint.y + data.radious * std::sin(t))
+            };
+
+            raw_segments.push_back({ prev_p, curr_p });
+            prev_p = curr_p;
+        }
+    }
+
     void addText(const DRW_Text&) override {}
     
     // ... implement other stubs as needed ...
@@ -391,4 +503,28 @@ ExtPolygon importDxf(const std::string& filename) {
     }
     
     return poly;
+}
+
+// --- Manual Parsing for ExtItem ---
+void from_json(const nlohmann::json& j, ExtItem& item) {
+    j.at("id").get_to(item.id);
+    const auto& shape_node = j.at("shape");
+    // 1. Check if "dxf" keyword exists in the shape node
+    if (shape_node.contains("dxf")) {
+        std::string dxf_path = shape_node.at("dxf").get<std::string>();
+        // Directly import the shape 
+        item.shape = importDxf(dxf_path);
+    }
+    else {
+        std::string type = shape_node.at("type").get<std::string>();
+        const auto& data = shape_node.at("data");
+
+        if (type == "rectangle") item.shape = data.get<ExtRectangle>();
+        else if (type == "simple_polygon") item.shape = data.get<ExtSPolygon>();
+        else if (type == "polygon") item.shape = data.get<ExtPolygon>();
+        else item.shape = data.get<std::vector<ExtPolygon>>();
+    }
+    // Handle the optional orientations/min_quality
+    get_optional(j, "allowed_orientations", item.allowed_orientations);
+    get_optional(j, "min_quality", item.min_quality);
 }

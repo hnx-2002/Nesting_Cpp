@@ -1,5 +1,0 @@
-# ninja log v6
-6	1674	7944867319145643	CMakeFiles/g_test.dir/geometry/surrogate/sp_surrogate.cpp.obj	80cb827e056a85fc
-14	3119	7944692382406005	CMakeFiles/g_test.dir/geometry/geometry_test.cpp.obj	b1a8cd8957c02554
-2704	3508	7947243193097939	g_test.exe	9e11747490470d7c
-8	2703	7947243166140637	CMakeFiles/g_test.dir/quadtree/quadtree_test.cpp.obj	768b2f4af771228b

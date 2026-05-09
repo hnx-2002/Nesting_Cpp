@@ -15,9 +15,9 @@ inline float cross(const Point& a, const Point& b, const Point& c) noexcept {
 
 // Grows one half of the convex hull (Monotone Chain)
 inline void grow_convex_hull(std::vector<Point>& h, const Point& next) {
-    constexpr float EPS = 1e-7f;
+    //constexpr float EPS = 1e-7f;
     while (h.size() >= 2 &&
-        cross(h[h.size() - 2], h[h.size() - 1], next) <= EPS) {
+        cross(h[h.size() - 2], h[h.size() - 1], next) <= 0) {
         h.pop_back();
     }
     h.push_back(next);

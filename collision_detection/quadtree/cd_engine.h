@@ -121,7 +121,7 @@ public:
                 continue;
             const Hazard& haz = *slot.value;
             if (haz.entity.matches(entity)) {
-                found = HazKey{ i, slot.generation };
+                found = HazKey{ static_cast<uint32_t>(i), slot.generation };
                 break;
             }
         }
@@ -277,7 +277,6 @@ public:
         // (lowest level node which fully surrounds the shape)
         const QTNode& vroot = get_virtual_root(shape.bbox);
         // Check for edge intersections with the shape
-        const std::size_t n = shape.n_vertices();
         const std::size_t n_outer = shape.outer.n_vertices();
         for (std::size_t i = 0; i < n_outer; ++i) {
             std::size_t j = (i + 1 == n_outer) ? 0 : i + 1;
@@ -489,7 +488,7 @@ public:
             if (const auto* placed = haz.entity.get_placed_item())
             {
                 if (placed->pk == pik) {
-                    result = HazKey{ i, slot.generation };
+                    result = HazKey{ static_cast<uint32_t>(i), slot.generation };
                     break;
                 }     
             }

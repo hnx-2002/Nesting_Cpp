@@ -33,7 +33,7 @@ inline CDConfig final_refine_cd_config(const Item& item, float item_min_dim) {
 
     return CDConfig{
         item_min_dim * SND_REFINE_CD_TL_RATIOS.initial,
-        item_min_dim * SND_REFINE_CD_TL_RATIOS.limit,
+        std::max(0.1f, item_min_dim * SND_REFINE_CD_TL_RATIOS.limit),//item_min_dim * SND_REFINE_CD_TL_RATIOS.limit,//std::min(0.1f, item_min_dim * SND_REFINE_CD_TL_RATIOS.limit),
         SND_REFINE_CD_R_STEPS.initial,
         SND_REFINE_CD_R_STEPS.limit,
         wiggle
@@ -72,7 +72,7 @@ search_placement(
     const Rect& container_bbox = layout.container.outer_cd->bbox;
     if (ref_pk.has_value()) {
         //Add the current placement (and evaluation) as a candidate
-        const auto& placed = layout.placed_items.get(*ref_pk);
+        const auto placed = layout.placed_items.get(*ref_pk);
 
         const DTransformation& dt = placed->d_transf;
 

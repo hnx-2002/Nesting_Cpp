@@ -6,7 +6,6 @@
 #include <stdexcept>
 #include <span>
 #include <limits>
-#include <iostream>
 #include <numbers>
 
 #include "geometry/primitives.h"
@@ -378,10 +377,10 @@ inline std::vector<Edge> generate_piers(
             min_dist_rays[i] = std::min(min_dist_rays[i],
                 best_ray.sq_distance_to(grid[i]));
         }
-#ifndef NDEBUG
-        std::cout << "[piers] selected pier " << iter
-            << ", loss = " << best_loss << "\n";
-#endif
+//#ifndef NDEBUG
+//        std::cout << "[piers] selected pier " << iter
+//            << ", loss = " << best_loss << "\n";
+//#endif
     }
 
     return selected_piers;
@@ -486,10 +485,10 @@ inline std::vector<Edge> generate_piers(
                 best_ray.sq_distance_to(grid[i]));
         }
         
-#ifndef NDEBUG
-        std::cout << "[piers] selected pier " << iter
-            << ", loss = " << best_loss << "\n";
-#endif
+//#ifndef NDEBUG
+//        std::cout << "[piers] selected pier " << iter
+//            << ", loss = " << best_loss << "\n";
+//#endif
     }
 
     return selected_piers;

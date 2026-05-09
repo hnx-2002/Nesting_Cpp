@@ -123,6 +123,31 @@ public:
         assert(assertions::snapshot_matches_layout(*this, snapshot));*/
     }
 
+    // Only changes the transformation of one item
+    void change_item(PItemKey pk, DTransformation d_transf) {
+        PlacedItem* pi = placed_items.get(pk);
+        // Update the collision detection engine
+        cde->deregister_hazard_by_entity(HazardEntity::from(pk, pi));
+        auto old_parent_transf = pi->d_transf;
+        pi->d_transf = d_transf;
+        DTransformation inverse_d(0.0f, -old_parent_transf.translation_x, -old_parent_transf.translation_y);
+        Transformation inverse_t(1.0f, 0.0f, -old_parent_transf.translation_x, -old_parent_transf.translation_y);
+        Transformation delta_t = DTransformation(d_transf.rotation - old_parent_transf.rotation, d_transf.translation_x, d_transf.translation_y).compose();
+        pi->shape.transform(inverse_t).transform(delta_t);
+        Hazard hazard(HazardEntity::from(pk, pi), pi->shape, true);
+        cde->register_hazard(hazard);
+        // transform all items inside the holes
+        for (auto child : pi->nested_children) {
+            PlacedItem* pi_child = placed_items.get(child);
+            cde->deregister_hazard_by_entity(HazardEntity::from(child, pi_child));
+            DTransformation delta_child = pi_child->d_transf + inverse_d;
+            pi_child->d_transf = DTransformation::decompose(delta_child.compose().transform(delta_t));
+            pi_child->shape.transform(inverse_t).transform(delta_t);
+            Hazard hazard(HazardEntity::from(child, pi_child), pi_child->shape, true);
+            cde->register_hazard(hazard);
+        }
+    }
+
     /// Places an item in the layout at a specific position by applying a transformation.
     PItemKey place_item(PlacedItem& pi, float min_item_area) {
         //PItemKey pk{ next_key++ };  // Creating a new key
@@ -229,7 +254,7 @@ public:
             if (!slot.value)
                 continue;
 
-            PItemKey pk{ i, slot.generation };
+            PItemKey pk{ static_cast<uint32_t>(i), slot.generation };
             const PlacedItem& pi = *slot.value;
             auto hkey = cde->haz_key_from_pi_key(pk);
             if (!hkey || cde->detect_poly_collision(pi.shape,

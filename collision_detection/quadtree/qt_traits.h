@@ -44,7 +44,6 @@ inline std::array<bool, 4>
 inline std::optional<std::pair<CollisionHalf, CollisionHalf>>
 edge_intersection_half(const Edge& e1, const Edge& e2)
 {
-    constexpr float EPS = 1e-6f;
     const auto& [x1, y1] = e1.start;
     const auto& [x2, y2] = e1.end;
     const auto& [x3, y3] = e2.start;
@@ -55,7 +54,7 @@ edge_intersection_half(const Edge& e1, const Edge& e2)
     const float dx2 = x4 - x3;
     const float dy2 = y4 - y3;
     const float denom = dx1 * dy2 - dy1 * dx2;
-    if (std::abs(denom) < EPS)
+    if (FPA(denom) == FPA(0.0f))
         return std::nullopt;
     float t_nom = (x2 - x4) * dy2 - (y2 - y4) * dx2;
     float u_nom = (x2 - x4) * dy1 - (y2 - y4) * dx1;
@@ -133,9 +132,9 @@ inline std::array<bool, 4> collides_with_quadrants(
         const Rect& q = *qs[idx];
 
         bool x_no_overlap =
-            std::max(e_x_min, q.x_min) >= std::min(e_x_max, q.x_max);
+            std::max(e_x_min, q.x_min) > std::min(e_x_max, q.x_max);
         bool y_no_overlap =
-            std::max(e_y_min, q.y_min) >= std::min(e_y_max, q.y_max);
+            std::max(e_y_min, q.y_min) > std::min(e_y_max, q.y_max);
 
         if (x_no_overlap || y_no_overlap) {
             c[idx] = false;

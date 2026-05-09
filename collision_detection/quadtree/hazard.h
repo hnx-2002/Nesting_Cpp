@@ -101,12 +101,21 @@ public:
         return std::holds_alternative<Exterior>(data);
     }
 
-    template <typename T>
-    static HazardEntity from(PItemKey pk, const T& placed_it)
+    //template <typename T>
+    static HazardEntity from(PItemKey pk, const PlacedItem& placed_it)
     {
         return placed_item(
             placed_it.item_id,
             placed_it.d_transf,
+            pk
+        );
+    }
+
+    static HazardEntity from(PItemKey pk, const PlacedItem* placed_it)
+    {
+        return placed_item(
+            placed_it->item_id,
+            placed_it->d_transf,
             pk
         );
     }

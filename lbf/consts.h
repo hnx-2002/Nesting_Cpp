@@ -38,7 +38,7 @@ constexpr StepRadians PRE_REFINE_CD_R_STEPS = { to_radians(5.0f), to_radians(1.0
 /// Ratio of the item's min dimension to be used as initial and limit step size for the second (final) refinement
 constexpr StepRatio SND_REFINE_CD_TL_RATIOS = { 0.01f, 0.001f };
 /// Step sizes for rotation in the second (final) refinement
-constexpr StepRadians SND_REFINE_CD_R_STEPS = { to_radians(0.5f), to_radians(0.05f) };
+constexpr StepRadians SND_REFINE_CD_R_STEPS = { to_radians(0.5f), to_radians(0.1f) };//to_radians(0.05f) };
 
 /// If two samples are closer than this ratio of the item's min dimension, they are considered duplicates
 constexpr float UNIQUE_SAMPLE_THRESHOLD = 0.05f;
@@ -58,7 +58,7 @@ constexpr LogLevel LOG_LEVEL_FILTER_DEBUG = LogLevel::Debug;
 // --- Complex Struct Initialization ---
 // 'inline' is necessary here if this is in a header file to prevent ODR violations
 inline constexpr SvgDrawOptions DRAW_OPTIONS = {
-    .theme = SvgLayoutTheme::GRAY(),
+    .theme = SvgLayoutTheme::default_theme(),//SvgLayoutTheme::GRAY(),
     .quadtree = false,
     .surrogate = false,
     .highlight_collisions = true,
@@ -67,7 +67,7 @@ inline constexpr SvgDrawOptions DRAW_OPTIONS = {
 };
 
 inline constexpr SampleConfig LBF_SAMPLE_CONFIG = {
-    .n_container_samples = 1000,
+    .n_container_samples = 1000,//2000,//2500,//3000,//1500,//1000,
     .n_focussed_samples = 0,
     .n_coord_descents = 3
 };

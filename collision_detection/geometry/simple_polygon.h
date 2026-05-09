@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <vector>
 #include <optional>
@@ -397,7 +397,7 @@ struct SPolygon {
     //    return { min_r, max_r };
     //}
 
-    /* ---------------- Rect ¡ú Polygon ---------------- */
+    /* ---------------- Rect â†’ Polygon ---------------- */
 
     static SPolygon from_rect(const Rect& r) {
         return new_polygon({
@@ -430,12 +430,12 @@ struct SPolygon {
             };
 
         // lower
-        constexpr float EPS = 1e-7f;
+        //constexpr float EPS = 1e-7f;
         for (auto i : order) {
             while (hull.size() >= 2 &&
                 cross_idx(hull[hull.size() - 2],
                     hull[hull.size() - 1],
-                    i) <= EPS) {
+                    i) <= 0) {
                 hull.pop_back();
             }
             hull.push_back(i);
@@ -449,7 +449,7 @@ struct SPolygon {
             while (hull.size() > lower_size &&
                 cross_idx(hull[hull.size() - 2],
                     hull[hull.size() - 1],
-                    i) <= EPS) {
+                    i) <= 0) {
                 hull.pop_back();
             }
             hull.push_back(i);

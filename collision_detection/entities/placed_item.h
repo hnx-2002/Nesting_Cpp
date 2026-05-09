@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 #include <optional>
 #include <stdexcept>
@@ -17,17 +18,25 @@
 
 template<typename Tag>
 struct SlotKey {
-    std::size_t index{};
-    std::size_t generation{};
+    uint32_t index{ 0xFFFFFFFF };
+    uint32_t generation{ 0 };
+
+    // Pack into 64 bits for single-instruction comparison
+    uint64_t packed() const noexcept {
+        return (static_cast<uint64_t>(generation) << 32) | index;
+    }
 
     friend bool operator==(const SlotKey& a, const SlotKey& b) noexcept {
-        return a.index == b.index &&
-            a.generation == b.generation;
+        //return a.index == b.index &&
+        //    a.generation == b.generation;
+        return a.packed() == b.packed();
     }
 
     friend bool operator!=(const SlotKey& a, const SlotKey& b) noexcept {
         return !(a == b);
     }
+
+    bool is_valid() const noexcept { return index != 0xFFFFFFFF; }
 };
 
 namespace std {
@@ -52,29 +61,29 @@ using HazKey = SlotKey<HazardTag>;
 template<typename Key, typename T>
 class SlotMap {
 private:
-    static constexpr std::size_t npos = (std::numeric_limits<std::size_t>::max)();
+    static constexpr uint32_t npos = (std::numeric_limits<uint32_t>::max)();
 
 public:
     struct Slot {
         std::optional<T> value;
-        std::size_t generation{ 0 };
-        std::size_t next_free;// { std::numeric_limits<std::size_t>::max() };
+        uint32_t generation{ 0 };
+        uint32_t next_free;// { std::numeric_limits<std::size_t>::max() };
 
         Slot() : value(std::nullopt), generation(0), next_free(npos) {}
 
-        Slot(T v, std::size_t gen = 0)
+        Slot(T v, uint32_t gen = 0)
             : value(std::move(v)), generation(gen), next_free(npos) {
         }
     };
 private:
     std::vector<Slot> slots;
     //std::vector<std::size_t> free_list;
-    std::size_t free_head = npos;
+    uint32_t free_head = npos;
 
 public:
     Key insert(T item) {
         if (free_head != npos) {//
-            std::size_t index = free_head;//free_list.back();
+            uint32_t index = free_head;//free_list.back();
             //free_list.pop_back();
             Slot& slot = slots[index];
 
@@ -84,7 +93,7 @@ public:
         }
 
         slots.emplace_back(std::move(item), 0);
-        return { slots.size() - 1, 0 };
+        return { static_cast<uint32_t>(slots.size()) - 1, 0 };
     }
 
     void emplace(Key k, T item) {
@@ -164,7 +173,7 @@ public:
     /*auto begin() { return slots.begin(); }
     auto end() { return slots.end(); }*/
 
-    std::size_t generation_at(std::size_t i) const {
+    uint32_t generation_at(std::size_t i) const {
         return slots[i].generation;
     }
 
@@ -173,7 +182,7 @@ public:
         for (std::size_t i = 0; i < slots.size(); ++i) {
             const Slot& slot = slots[i];
             if (slot.value) {
-                f(Key{ i, slot.generation }, *slot.value);
+                f(Key{ static_cast<uint32_t>(i), slot.generation }, *slot.value);
             }
         }
     }
@@ -183,7 +192,7 @@ public:
         for (std::size_t i = 0; i < slots.size(); ++i) {
             Slot& slot = slots[i];
             if (slot.value) {
-                f(Key{ i, slot.generation }, *slot.value);
+                f(Key{ static_cast<uint32_t>(i), slot.generation }, *slot.value);
             }
         }
     }
@@ -198,11 +207,31 @@ public:
     }
 
     template<typename Func>
+    void for_each_key(Func&& f) {
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            Slot& slot = slots[i];
+            if (slot.value) {
+                f(Key{ static_cast<uint32_t>(i), slot.generation });
+            }
+        }
+    }
+
+    template<typename Func>
+    void for_each_key(Func&& f) const {
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            Slot& slot = slots[i];
+            if (slot.value) {
+                f(Key{ static_cast<uint32_t>(i), slot.generation });
+            }
+        }
+    }
+
+    template<typename Func>
     void for_each_early(Func&& f) const {
         for (std::size_t i = 0; i < slots.size(); ++i) {
             const Slot& slot = slots[i];
             if (slot.value) {
-                if(!f(Key{ i, slot.generation }, *slot.value)) break;
+                if(!f(Key{ static_cast<uint32_t>(i), slot.generation }, *slot.value)) break;
             }
         }
     }
@@ -212,7 +241,7 @@ template<typename Key, typename T>
 class SecondaryMap {
     struct SecondarySlot {
         std::optional<T> value;
-        std::size_t generation{ 0 };
+        uint32_t generation{ 0 };
     };
 
     std::vector<SecondarySlot> slots;
@@ -242,11 +271,20 @@ public:
         return slots[key.index].generation == key.generation && slots[key.index].value.has_value();
     }
 
+    bool is_empty() const {
+        return count == 0;
+    }
+
     void remove(Key key) {
         if (contains_key(key)) {
             slots[key.index].value.reset();
             count--;
         }
+    }
+
+    void erase(Key key) {
+        slots[key.index].value.reset();
+        count--;
     }
 
     std::size_t len() const { return count; }
@@ -260,7 +298,7 @@ public:
     void for_each(Func f) const {
         for (std::size_t i = 0; i < slots.size(); ++i) {
             if (slots[i].value) {
-                f(Key{ i, slots[i].generation }, *slots[i].value);
+                f(Key{ static_cast<uint32_t>(i), slots[i].generation }, *slots[i].value);
             }
         }
     }
@@ -305,6 +343,111 @@ public:
         }
         return result;
     }*/
+};
+
+template<typename Key, typename T>
+class DenseSlotMap {
+    static constexpr uint32_t npos = 0xFFFFFFFF;
+
+    struct Slot {
+        uint32_t generation = 0;
+        uint32_t dense_index = npos; // If free, this stores the 'next_free' index
+    };
+
+    // The Indirection layer (Sparse)
+    std::vector<Slot> slots;
+    uint32_t free_head = npos;
+
+    // The Data layer (Dense)
+    std::vector<T> data;
+    std::vector<uint32_t> reverse_map; // Maps dense_index -> slots_index
+
+public:
+    Key insert(T item) {
+        uint32_t slot_idx;
+
+        if (free_head != npos) {
+            slot_idx = free_head;
+            free_head = slots[slot_idx].dense_index;
+        }
+        else {
+            slot_idx = static_cast<uint32_t>(slots.size());
+            slots.emplace_back();
+        }
+
+        // Setup the slot to point to the end of the dense data
+        slots[slot_idx].dense_index = static_cast<uint32_t>(data.size());
+
+        // Add the data and the back-link
+        data.push_back(std::move(item));
+        reverse_map.push_back(slot_idx);
+
+        return { slot_idx, slots[slot_idx].generation };
+    }
+
+    bool remove(Key key) {
+        if (key.index >= slots.size()) return false;
+
+        Slot& slot = slots[key.index];
+        if (slot.generation != key.generation || slot.dense_index == npos) {
+            return false;
+        }
+
+        uint32_t index_to_remove = slot.dense_index;
+        uint32_t last_index = static_cast<uint32_t>(data.size() - 1);
+
+        // --- Swap and Pop Logic ---
+        // If the item isn't the last one, move the last item into the hole
+        if (index_to_remove != last_index) {
+            data[index_to_remove] = std::move(data[last_index]);
+
+            // Update the back-link for the moved item
+            uint32_t moved_slot_idx = reverse_map[last_index];
+            slots[moved_slot_idx].dense_index = index_to_remove;
+            reverse_map[index_to_remove] = moved_slot_idx;
+        }
+
+        data.pop_back();
+        reverse_map.pop_back();
+
+        // Invalidate current slot and add to freelist
+        slot.generation++;
+        slot.dense_index = free_head;
+        free_head = key.index;
+
+        return true;
+    }
+
+    T* get(Key key) noexcept {
+        if (key.index < slots.size()) {
+            const Slot& s = slots[key.index];
+            if (s.generation == key.generation && s.dense_index != npos) {
+                return &data[s.dense_index];
+            }
+        }
+        return nullptr;
+    }
+
+    // O(1) Size
+    size_t size() const noexcept { return data.size(); }
+
+    // Lightning fast iteration (Zero holes, Zero branches)
+    template<typename Func>
+    void for_each_value(Func&& f) {
+        for (auto& item : data) {
+            f(item);
+        }
+    }
+
+    // Access raw data for bulk geometric operations
+    T* raw_data() noexcept { return data.data(); }
+    const T* raw_data() const noexcept { return data.data(); }
+
+    void reserve(size_t n) {
+        slots.reserve(n);
+        data.reserve(n);
+        reverse_map.reserve(n);
+    }
 };
 
 /// Represents an Item that has been placed in a Layout

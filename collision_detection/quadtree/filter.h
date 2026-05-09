@@ -136,7 +136,7 @@ public:
 
             const HazardEntity& e = *slot.value;
             if (e.matches(entity)) {
-                remove_by_key(HazKey{ i, slot.generation });
+                remove_by_key(HazKey{ static_cast<uint32_t>(i), slot.generation });
                 return;
             }
         }

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <format>
 #include <system_error>
+#include <spdlog/spdlog.h>
 
 #include "io/svg/svg_util.h"
 #include "geometry/primitives.h"
@@ -447,7 +448,7 @@ std::pair<SvgElement, Rect> layout_to_svg_group(
             if (!slot.value)
                 continue;
 
-            PItemKey pk{ i, slot.generation };
+            PItemKey pk{ static_cast<uint32_t>(i), slot.generation };
             const PlacedItem& pi = *slot.value;
             
             collector.map.clear();
@@ -489,6 +490,9 @@ std::pair<SvgElement, Rect> layout_to_svg_group(
                         pi.shape.poi.center,
                         collision_color,
                         3.0f * stroke_width)));
+                }
+                else {
+                    spdlog::warn("unexpected hazard entity");
                 }
             }
         }

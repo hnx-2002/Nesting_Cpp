@@ -5,7 +5,7 @@
 #include <utility>
 #include <chrono>
 #include <format>
-#include <iostream>
+#include <spdlog/spdlog.h>
 #include <vector>
 #include <algorithm>
 
@@ -72,7 +72,7 @@ std::optional<BPPlacement> search_layouts(
         sample_counter += placement.second;
         if (placement.first)
             return BPPlacement{
-                .layout_id = BPLayoutType::open(LayKey{ i, slot.generation }),
+                .layout_id = BPLayoutType::open(LayKey{ static_cast<uint32_t>(i), slot.generation }),
                 .item_id = item.id,
                 .d_transf = placement.first->first
         };
@@ -164,7 +164,7 @@ bool search_layouts_holes(
 
             PItemKey pk = layout->place_item_holes(item, hole_placement.first->first,
                 problem.instance.min_item_area, h.parent_key);
-            h_parent->nested_children.push_back(pk);
+            layout->placed_items.get(h.parent_key)->nested_children.push_back(pk);
             problem.place_item_holes(layout, h.l_key, pk);
             problem.item_demand_qtys[item.id]--;
             return true;
@@ -310,7 +310,7 @@ public:
                 auto placement = search_layouts(problem, item, config, rng, sample_counter);
 
                 if (!placement) {
-                    std::cout << "Item " << item_id << "is not placed.\n";
+                    spdlog::info("Item {} is not placed.", item_id);
                     break;
                 }
 
@@ -318,15 +318,10 @@ public:
 
                 // log placement
                 placed++;
-
-                //std::cout << std::format(
-                //    "[INFO] [LBF] placing item {}/{} with id {} at [{}] in Layout {}\n",
-                //    placed,
-                //    this->instance.total_item_qty(),
-                //    (*placement).item_id,
-                //    (*placement).d_transf,
-                //    layout_index
-                //);
+                if (placement->layout_id.type == BPLayoutType::Type::Open)
+                    spdlog::info("[LBF] placing item with id {} in Layout {}", item_id, placement->layout_id.lkey.index);
+                else
+                    spdlog::info("[LBF] placing item with id {} in a new Layout {}", item_id, placement->layout_id.bin_id);
 
                 //if (placed >= ITEM_LIMIT)
                 //    break;
@@ -342,8 +337,7 @@ public:
         double elapsed_ms =
             std::chrono::duration<double, std::milli>(end - start).count();
 
-        std::cout << std::format("[LBF] optimization finished in {:.3}ms\n",
-            elapsed_ms);
+        spdlog::info("[LBF] optimization finished in {:.3f}ms ({} samples)", elapsed_ms, sample_counter);
 
         std::size_t total_items = 0;
         float total_used_area = 0;
@@ -352,20 +346,22 @@ public:
         solution.layout_snapshots.for_each_value([&](const LayoutSnapshot& ls)
             {
                 total_items += ls.placed_items.size();
+                float width = 0.0f;
+                ls.placed_items.for_each_value([&](const PlacedItem& pi) {
+                    width = std::max(width, pi.shape.bbox.x_max); });
+                spdlog::info("[LBF] the width of placed items in Layout {} is {:.2f}", i,
+                    width);
                 total_used_area += ls.used_area;
                 const float a = ls.container.area();
                 total_area += a;
-                std::cout << std::format("[LBF] the average density of solution Layout {} is {:.2}%\n",
-                    i,
-                    (ls.used_area / a)*100.0f);
+                spdlog::info("[LBF] the average density of solution Layout {} is {:.2}%", i,
+                    (ls.used_area / a) * 100.0f);
                 ++i;
             });
         //should calculate density incrementally when placing items
         float density = total_used_area / total_area * 100.0f;
-
-        std::cout << std::format("[LBF] solution contains {} items with an average density of {:.2}%\n",
-            total_items,
-            density*100.0f);
+        spdlog::info("[LBF] solution contains {} items with an average density of {:.2}%", total_items,
+            density);
 
         return solution;
     }

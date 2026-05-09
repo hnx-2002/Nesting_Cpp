@@ -16,7 +16,7 @@ struct CDConfig {
     float t_step_limit;// Limit for the step size, below which no more candidates are generated
     float r_step_init;// Initial step size for the rotation wiggle axis
     float r_step_limit;// Limit for the rotation wiggle step size, below which no more candidates are generated
-    bool  wiggle;// Defines whether the wiggle axis (rotation) is enabled
+    bool wiggle;// Defines whether the wiggle axis (rotation) is enabled
 };
 
 enum class CDAxis {

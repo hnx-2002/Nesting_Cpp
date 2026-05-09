@@ -130,9 +130,18 @@ public:
 
         case RotationRange::Kind::Continuous: {
             // for continuous rotation, we sample a set of rotations spaced evenly
-            rot_entries.reserve(ROT_N_SAMPLES);
-            for (const auto& rm : rot_arr) {
-                process_rotation(rm);
+            if (item.sym_180) {
+                size_t n = static_cast<size_t>(ROT_N_SAMPLES / 2);
+                rot_entries.reserve(n);
+                for (int i = 0; i < n; ++i) {
+                    process_rotation(rot_arr[i]);
+                }
+            }
+            else {
+                rot_entries.reserve(ROT_N_SAMPLES);
+                for (const auto& rm : rot_arr) {
+                    process_rotation(rm);
+                }
             }
             break;
         }
@@ -191,9 +200,18 @@ public:
 
         case RotationRange::Kind::Continuous: {
             // for continuous rotation, we sample a set of rotations spaced evenly
-            rot_entries.reserve(ROT_N_SAMPLES);
-            for (const auto& rm : rot_arr) {
-                process_rotation(rm);
+            if (item.sym_180) {
+                size_t n = static_cast<size_t>(ROT_N_SAMPLES / 2);
+                rot_entries.reserve(n);
+                for (int i = 0; i < n; ++i) {
+                    process_rotation(rot_arr[i]);
+                }
+            }
+            else {
+                rot_entries.reserve(ROT_N_SAMPLES);
+                for (const auto& rm : rot_arr) {
+                    process_rotation(rm);
+                }
             }
             break;
         }

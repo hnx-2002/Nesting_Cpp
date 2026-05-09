@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <array>
 #include <cstdint>
@@ -178,9 +178,28 @@ struct SvgLayoutTheme
         };
     };
 
-    static SvgLayoutTheme default_theme()
+    static constexpr SvgLayoutTheme default_theme()
     {
-        return EARTH_TONES;
+        return SvgLayoutTheme{ //EARTH_TONES;
+            2.0f,
+    Color(0xCC, 0x82, 0x4A),
+    Color(0xFF, 0xC8, 0x79),
+    Color(0x2D, 0x2D, 0x2D),
+    std::array<Color, N_QUALITIES>{
+        Color(0x00, 0x00, 0x00),// BLACK
+        Color(0xFF, 0x00, 0x00),// RED
+        Color(0xFF, 0x5E, 0x00),// ORANGE
+        Color(0xFF, 0xA5, 0x00),// LIGHT ORANGE
+        Color(0xC7, 0xA9, 0x00),// DARK YELLOW
+        Color(0xFF, 0xFF, 0x00),// YELLOW
+        Color(0xCB, 0xFF, 0x00),// GREEN
+        Color(0xCB, 0xFF, 0x00),// GREEN
+        Color(0xCB, 0xFF, 0x00),// GREEN
+        Color(0xCB, 0xFF, 0x00)// GREEN
+    },
+    0.5f,
+    Color(0x00, 0xFF, 0x00)// LIME
+        };
     }
 };
 
@@ -214,7 +233,7 @@ struct SvgDrawOptions
     //The theme to use for the svg
     SvgLayoutTheme theme = SvgLayoutTheme::default_theme();
     bool quadtree = false;//Draw the quadtree on top
-    bool surrogate = false;//Draw the fail fast surrogate on top of each item
+    bool surrogate = true;// false;//Draw the fail fast surrogate on top of each item
     bool highlight_collisions = true;//Draw dashed lines between colliding items
     bool draw_cd_shapes = false;//Draw the modified shapes used internally instead of the original ones
     bool highlight_cd_shapes = true;//Highlights the shapes used for collision detection with a dashed border
@@ -292,7 +311,7 @@ inline void qt_node_data(
     }
     else
     {
-        // leaf node ¡ú draw rectangle
+        // leaf node â†’ draw rectangle
         const auto& r = qt_node.bbox;
 
         auto draw = [&](Data& data) {
@@ -314,7 +333,7 @@ inline void qt_node_data(
                 draw(data_ph);// = draw(std::move(data_ph));
                 break;
             case QTHazPresence::Type::None:
-                // unreachable in Rust ¡ú ignore or assert
+                // unreachable in Rust â†’ ignore or assert
                 throw std::runtime_error(
                     "The strongest hazard should not have the presence type None."
                 );

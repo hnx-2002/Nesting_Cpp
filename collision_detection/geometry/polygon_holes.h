@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <vector>
 #include <stdexcept>
@@ -214,12 +214,12 @@ struct PolygonWithHoles {
         if (!outer.collides_with(point))
             return outer.sq_distance_to(point);
 
-        // Inside outer ¡ª check holes
+        // Inside outer â€” check holes
         for (const auto& h : holes) {
             if (!h.bbox.collides_with(point))
                 continue;
             if (h.collides_with(point)) {
-                // inside hole ¡ú distance to hole boundary
+                // inside hole â†’ distance to hole boundary
                 float min_sq = std::numeric_limits<float>::max();
                 //for (const auto& e : edge_iter()) {
                 const std::size_t n = h.vertices.size();

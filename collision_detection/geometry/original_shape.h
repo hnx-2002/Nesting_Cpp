@@ -47,10 +47,19 @@ struct OriginalShape {
         SPolygon internal = shape.transform_clone(pre_transform.compose());
 
         // Offset
-        if (modify_config.offset.has_value()) {
-            const float offset = *modify_config.offset;
-            if (offset != 0.0f) {
-                internal = offset_shape(internal, modify_mode, offset);
+        if (modify_config.cont_offset.has_value()) {
+            const float cont_offset = *modify_config.cont_offset;
+            if (cont_offset != 0.0f) {
+                if (modify_config.offset) {
+                    const float offset = *modify_config.offset;
+                    if (cont_offset >= offset)
+                        internal = offset_shape(internal, modify_mode, cont_offset - offset);
+                    else
+                        internal = offset_shape(internal, ShapeModifyMode::Inflate, offset - cont_offset);
+                }
+                else {
+                    internal = offset_shape(internal, modify_mode, cont_offset);
+                }
             }
         }
 

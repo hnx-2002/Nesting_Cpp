@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <vector>
 
@@ -7,7 +7,7 @@
 #include "geometry/transformation.h"
 #include "io/ext_repr.h"
 
-// Converts internal transformation ¡ú external transformation
+// Converts internal transformation â†’ external transformation
 inline DTransformation int_to_ext_transformation(
     const DTransformation& int_transf,
     const DTransformation& pre_transf)

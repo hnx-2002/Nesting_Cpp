@@ -62,6 +62,8 @@ struct SparrowConfig {
     /// Defines the minimum distance between items and other hazards.
     /// Disabled if `None`.
     std::optional<float> min_item_separation;
+    // minimum distance between the container and items
+    std::optional<float> container_sep;
     /// Defines a maximum distance and area of a concavity to be considered "narrow" (which will be closed).
     /// Disabled if `None`.
     std::optional<std::pair<float, float>> narrow_concavity_cutoff_ratio;
@@ -107,7 +109,8 @@ const SparrowConfig DEFAULT_SPARROW_CONFIG = {
         }
     },
     /* poly_simpl_tolerance */ 0.001f,
-    /* min_item_separation */ std::nullopt,
+    /* min_item_separation */ 5.0f, //std::nullopt,
+    /* container_sep */ 3.0f, 
     /* narrow_concavity_cutoff_ratio */ std::make_pair(0.01f, 0.01f)
 };
 

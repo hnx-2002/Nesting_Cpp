@@ -5,9 +5,10 @@
 #include <stdexcept>
 #include <cmath>
 #include <algorithm>
-#include <iostream>
 #include <numbers> 
 #include <unordered_set>
+
+#include <spdlog/spdlog.h>
 
 #include "quadtree/cd_engine.h"
 #include "entities/item.h"
@@ -20,12 +21,7 @@
 #include "geometry/shape_modification.h"
 #include "geometry/transformation.h"
 #include "io/ext_repr.h"
-
-static constexpr float EPS = 1e-6f;
-
-inline bool approx_eq(float a, float b) {
-    return std::fabs(a - b) < EPS;
-}
+#include "util/fpa.h"
 
 struct Importer
 {
@@ -44,25 +40,40 @@ struct Importer
         const CDEConfig& cde_config,
         std::optional<float> simplify_tolerance,
         std::optional<float> min_item_separation,
+        std::optional<float> container_sep,
         std::optional<std::pair<float, float>> narrow_concavity_cutoff)
         : cde_config(cde_config)
     {
         shape_modify_config.offset =
             min_item_separation ? std::optional<float>(*min_item_separation / 2.0f)
             : std::nullopt;
-
+        shape_modify_config.cont_offset = container_sep;
         shape_modify_config.simplify_tolerance = simplify_tolerance;
         shape_modify_config.narrow_concavity_cutoff = narrow_concavity_cutoff;
     }
 
+    static bool is_180_symmetric_spoly(const ExtSPolygon& poly, Point center) {
+        for (const auto& v : poly.vertices) {
+            Point target{ 2.0f * center.x - v.first, 2.0f * center.y - v.second };
+
+            // Check if target exists in the vertex list
+            auto it = std::find_if(poly.vertices.begin(), poly.vertices.end(),
+                [&target](const std::pair<float, float>& p) {
+                    return std::abs(p.first-target.x) < 1e-3f &&
+                        std::abs(p.second - target.y) < 1e-3f;
+                });
+
+            if (it == poly.vertices.end()) 
+                return false;
+        }
+        return true;
+    }
+
     Item import_item(const ExtItem& ext_item) const
     {
-#ifndef NDEBUG
-        std::cout<<"[IMPORT] starting item "<<ext_item.id<<std::endl;
-#endif
-
-        PolygonWithHoles shape = std::visit([](const auto& v)->PolygonWithHoles {
-
+        spdlog::debug("[IMPORT] starting item {}", ext_item.id);
+        float symmetry_period = 360.0f;
+        PolygonWithHoles shape = std::visit([&](const auto& v)->PolygonWithHoles {
             using T = std::decay_t<decltype(v)>;
 
             if constexpr (std::is_same_v<T, ExtRectangle>) {
@@ -72,19 +83,43 @@ struct Importer
                     v.x_min + v.width,
                     v.y_min + v.height
                 );
-                if (rect)
+                if (rect) {
+                    if (FPA(v.width) == FPA(v.height))
+                        symmetry_period = 90.0f;
+                    else
+                        symmetry_period = 180.0f;
                     return PolygonWithHoles::new_polygon(SPolygon::from_rect(*rect));
+                }
                 else
                     throw std::runtime_error("Rectangle is not valid.");
             }
-                
-
-            else if constexpr (std::is_same_v<T, ExtSPolygon>)
+            else if constexpr (std::is_same_v<T, ExtSPolygon>) {
+                float sum_x = 0, sum_y = 0;
+                for (const auto& vert : v.vertices) {
+                    sum_x += vert.first;
+                    sum_y += vert.second;
+                }
+                Point center{ sum_x / v.vertices.size(), sum_y / v.vertices.size() };
+                if (is_180_symmetric_spoly(v, center)) symmetry_period = 180.0f;
                 return PolygonWithHoles::new_polygon(import_simple_polygon(v));
-
-            else if constexpr (std::is_same_v<T, ExtPolygon>)
+            }
+            
+            else if constexpr (std::is_same_v<T, ExtPolygon>){
+                float sum_x = 0, sum_y = 0;
+                for (const auto& vert : v.outer.vertices) {
+                    sum_x += vert.first;
+                    sum_y += vert.second;
+                }
+                Point center{ sum_x / v.outer.vertices.size(), sum_y / v.outer.vertices.size() };
+                if (is_180_symmetric_spoly(v.outer, center)) {
+                    for (const auto& hole : v.inner) {
+                        if (!is_180_symmetric_spoly(hole, center))
+                            return import_polygon_holes(v);
+                    }
+                    symmetry_period = 180.0f;
+                }
                 return import_polygon_holes(v);
-
+            }
             else
                 throw std::runtime_error("No support for multipolygons yet");
 
@@ -96,8 +131,6 @@ struct Importer
             std::move(shape), pre,
             ShapeModifyMode::Inflate, shape_modify_config);
 
-        std::size_t base_quality = *ext_item.min_quality;
-
         RotationRange allowed_orientations = RotationRange::none();
 
         if (!ext_item.allowed_orientations)
@@ -108,26 +141,44 @@ struct Importer
         {
             const auto& a_o = *ext_item.allowed_orientations;
 
-            if (a_o.size() > 1 || (a_o.size() == 1 && !approx_eq(a_o[0], 0.0f))) {
+            if (a_o.size() > 1 || (a_o.size() == 1 && a_o[0] != 0.0f)) {
                 std::vector <float> angles;
                 angles.reserve(a_o.size());
-
                 constexpr float deg2rad =
                     std::numbers::pi_v<float> / 180.0f;
+                if (symmetry_period != 360.0f) {
+                    for (const float a : a_o) {
+                        if (a < symmetry_period) {
+                            angles.push_back(a * deg2rad);
+                        }
+                        else {
+                            float norm = std::fmod(a, symmetry_period);
+                            auto it = std::find_if(a_o.begin(), a_o.end(),
+                                [norm](float existing) { return FPA(existing) == FPA(norm); });
 
-                for (float a : a_o)
-                    angles.push_back(a * deg2rad);
-
+                            if (it == a_o.end()) {
+                                angles.push_back(norm * deg2rad);
+                            }
+                        }
+                    } 
+                }
+                else {
+                    for (const float a : a_o)
+                        angles.push_back(a * deg2rad);
+                }
                 allowed_orientations = RotationRange::discrete(std::move(angles));
             }
         }
+
+        spdlog::debug("Item {} has the symmetry period {:.1f}", ext_item.id, symmetry_period);
 
         return Item::create(
             ext_item.id,
             std::move(original_shape),
             allowed_orientations,
-            base_quality,
-            cde_config.item_surrogate_config
+            ext_item.min_quality,
+            cde_config.item_surrogate_config,
+            (symmetry_period != 360.0f)
         );
     }
 
@@ -300,22 +351,21 @@ struct Importer
         if (points.size() < 2) return;
         // 1. Remove consecutive duplicates
         auto it = std::unique(points.begin(), points.end(), [](const Point& a, const Point& b) {
-            return approx_eq(a.x, b.x) && approx_eq(a.y, b.y);
+            return FPA(a.x) == FPA(b.x) && FPA(a.y) == FPA(b.y);
             });
-        points.erase(it, points.end());
-
+        if (it != points.end()) {
+            spdlog::debug(
+                "[IMPORT] {} degenerate vertex/vertices eliminated ",
+                static_cast<size_t>(points.end() - it));
+            points.erase(it, points.end());
+        }
+        
         // 2. Handle the wrap-around case (last vs first)
         if (points.size() > 1) {
-            if (approx_eq(points.front().x, points.back().x) &&
-                approx_eq(points.front().y, points.back().y)) {
+            if (FPA(points.front().x) == FPA(points.back().x) &&
+                FPA(points.front().y) == FPA(points.back().y)) {
                 points.pop_back();
             }
         }
-        
-//#ifndef NDEBUG
-//                std::cout<<"[IMPORT] degenerate vertex eliminated (idx: "<<idx<<", ("
-//                    <<points[idx].x << ", " << points[idx].y << ", " <<points[j].x << ", " 
-//                    << points[j].y<<")";
-//#endif
     }
 };

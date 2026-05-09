@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include <vector>
 #include <optional>
@@ -80,9 +80,9 @@ void to_json(nlohmann::json& j, const ExtShape& shape) {
 
 void from_json(const nlohmann::json& j, ExtShape& shape) {
     //Handle the variant (Shape)
-    // This assumes your JSON looks like: "shape": {"type": "simple_polygon", "data": {...}}
-    std::string type = j.at("shape").at("type").get<std::string>();
-    auto& data = j.at("shape").at("data");
+    // JSON looks like: "shape": {"type": "simple_polygon", "data": {...}}
+    std::string type = j.at("type").get<std::string>();
+    auto& data = j.at("data");
 
     if (type == "rectangle") {
         shape = data.get<ExtRectangle>();
@@ -104,13 +104,13 @@ struct ExtItem {
     std::size_t id;// Unique identifier of the item
 
     /// Allowed orientation angles (degrees).
-    /// If std::nullopt ¡ú continuous rotation allowed
+    /// If std::nullopt â†’ continuous rotation allowed
     std::optional<std::vector<float>> allowed_orientations;
     // Shape of the item
     ExtShape shape;
 
     /// Minimum required quality.
-    /// If std::nullopt ¡ú maximum quality required
+    /// If std::nullopt â†’ maximum quality required
     std::optional<std::size_t> min_quality;
 };
 template <typename T>
@@ -137,20 +137,20 @@ void to_json(nlohmann::json& j, const ExtItem& item) {
 }
 
 // --- Manual Parsing for ExtItem ---
-void from_json(const nlohmann::json& j, ExtItem& item) {
-    j.at("id").get_to(item.id);
-    const auto& shape_node = j.at("shape");
-    std::string type = shape_node.at("type").get<std::string>();
-    const auto& data = shape_node.at("data");
-
-    if (type == "rectangle") item.shape = data.get<ExtRectangle>();
-    else if (type == "simple_polygon") item.shape = data.get<ExtSPolygon>();
-    else if (type == "polygon") item.shape = data.get<ExtPolygon>();
-    else item.shape = data.get<std::vector<ExtPolygon>>();
-    // Handle the optional orientations/min_quality
-    get_optional(j, "allowed_orientations", item.allowed_orientations);
-    get_optional(j, "min_quality", item.min_quality);
-}
+//void from_json(const nlohmann::json& j, ExtItem& item) {
+//    j.at("id").get_to(item.id);
+//    const auto& shape_node = j.at("shape");
+//    std::string type = shape_node.at("type").get<std::string>();
+//    const auto& data = shape_node.at("data");
+//
+//    if (type == "rectangle") item.shape = data.get<ExtRectangle>();
+//    else if (type == "simple_polygon") item.shape = data.get<ExtSPolygon>();
+//    else if (type == "polygon") item.shape = data.get<ExtPolygon>();
+//    else item.shape = data.get<std::vector<ExtPolygon>>();
+//    // Handle the optional orientations/min_quality
+//    get_optional(j, "allowed_orientations", item.allowed_orientations);
+//    get_optional(j, "min_quality", item.min_quality);
+//}
 
 /// A zone with a specific quality level
 struct ExtQualityZone {

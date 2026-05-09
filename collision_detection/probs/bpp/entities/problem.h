@@ -280,7 +280,8 @@ public:
             //return min_it->area();
     }
 
-    BPPlacement remove_item(LayKey lkey, PItemKey pik)
+    //BPPlacement remove_item(LayKey lkey, PItemKey pik)
+    void remove_item(LayKey lkey, PItemKey pik)
     {
         auto layout = layouts.get(lkey);
         auto pi = layout->remove_item(pik);
@@ -290,21 +291,21 @@ public:
         deregister_included_item(pi.item_id);
 
         if (layout->is_empty()) {
-
             size_t bin_id = layout->container.id;
-
-            deregister_layout(lkey);
-
-            return BPPlacement::fromPlacedItem(
-                BPLayoutType::closed(bin_id),
-                pi
-            );
+            //deregister_layout(lkey);
+            close_bin(bin_id);
+            layouts.remove(lkey);
+            return;
+            //return BPPlacement::fromPlacedItem(
+            //    BPLayoutType::closed(bin_id),
+            //    pi
+            //);
         }
-
-        return BPPlacement::fromPlacedItem(
-            BPLayoutType::open(lkey),
-            pi
-        );
+        return;
+        //return BPPlacement::fromPlacedItem(
+        //    BPLayoutType::open(lkey),
+        //    pi
+        //);
     }
 
     // Creates a snapshot of the current state of the problem as a [`BPSolution`].
@@ -367,7 +368,7 @@ public:
         layouts.for_each([&](LayKey k, const Layout& layout) {
             bin_stock_qtys[layout.container.id]--;
 
-            layout.placed_items.for_each([&](PItemKey, const PlacedItem& pi) {
+            layout.placed_items.for_each_value([&](const PlacedItem& pi) {
                 item_demand_qtys[pi.item_id]--;
                 });
             });

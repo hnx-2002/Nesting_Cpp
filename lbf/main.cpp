@@ -1,4 +1,3 @@
-#include <iostream>
 #include <filesystem>
 #include <string>
 #include <chrono>
@@ -29,8 +28,6 @@ const std::string OUTPUT_DIR = "output";
 const std::string LIVE_DIR = "data/live";
 
 int main(int argc, char** argv) {
-//Replace with your path
-    auto poly = importDxf("assets\\tested\\SR5026H1.000-7x32(2).dxf");
     try {
         auto config = DEFAULT_SPARROW_CONFIG;
 
@@ -75,7 +72,7 @@ int main(int argc, char** argv) {
         if (args.early_termination) {
             config.expl_cfg.max_conseq_failed_attempts = DEFAULT_MAX_CONSEQ_FAILS_EXPL;
             config.cmpr_cfg.shrink_decay = ShrinkDecayStrategy::FailureBased(DEFAULT_FAIL_DECAY_RATIO_CMPR);
-            std::cout << "[MAIN] early termination enabled!\n";
+            spdlog::info("[MAIN] early termination enabled!");
         }
 
         if (args.rng_seed) {
@@ -106,6 +103,7 @@ int main(int argc, char** argv) {
             config.cde_config,
             config.poly_simpl_tolerance,
             config.min_item_separation,
+            config.container_sep,
             config.narrow_concavity_cutoff_ratio
         );
 
@@ -155,18 +153,29 @@ int main(int argc, char** argv) {
         write_json(json_output, json_path, spdlog::level::info);
 
         int i = 0;
-        SvgDrawOptions svg_def_options;
+        //const SvgDrawOptions svg_def_options;
         sol.layout_snapshots.for_each_value([&](const auto& s_layout) {
             // 1. Construct the file path
             std::string filename = std::format("/sol_{}.svg", i);
             std::string svg_path = OUTPUT_DIR + filename;
-
+            std::string svg_content;
+            svg_content.reserve(4096);
             // 2. Convert layout to SVG
-            const auto svg = s_layout_to_svg(s_layout, instance, svg_def_options, "");
+            const auto svg = s_layout_to_svg(s_layout, instance, DRAW_OPTIONS, "");
 
             // 3. Write to file
-            write_svg(svg.root, svg_path);
+            write_svg(svg.root, svg_content);
+            std::ofstream file(svg_path);
+            if (file.is_open()) {
+                file << svg_content;
+                file.close();
+                std::string absolute_path = fs::canonical(svg_path).string();
 
+                spdlog::info("[IO] svg exported to file://{}", absolute_path);
+            }
+            else {
+                std::cerr << "Failed to open file for writing: " << svg_path << std::endl;
+            }
             i++; // Increment the counter for the next iteration
             });
     }
