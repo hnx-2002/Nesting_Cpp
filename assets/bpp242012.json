@@ -1,0 +1,78 @@
+{
+  "name": "Nesting BPP Test",
+  "items": [
+    {
+      "base": {
+        "id": 0,
+        "shape": {
+          "dxf": "D:\\dev\\Nesting C++\\assets\\242012\\1-F5224.2-16x7(8)-8.dxf"
+        }
+      },
+      "demand": 8
+    },
+    {
+      "base": {
+        "id": 1,
+        "shape": {
+          "dxf": "D:\\dev\\Nesting C++\\assets\\242012\\2-dangban-22.dxf"
+        }
+      },
+      "demand": 22
+    },
+    {
+      "base": {
+        "id": 2,
+        "shape": {
+          "dxf": "D:\\dev\\Nesting C++\\assets\\242012\\3-zhichengban200200-21.dxf"
+        }
+      },
+      "demand": 21
+    },
+    {
+      "base": {
+        "id": 3,
+        "shape": {
+          "dxf": "D:\\dev\\Nesting C++\\assets\\242012\\4-F5224.2-16x19(8)-8.dxf"
+        }
+      },
+      "demand": 8
+    },
+    {
+      "base": {
+        "id": 4,
+        "shape": {
+          "dxf": "D:\\dev\\Nesting C++\\assets\\242012\\5-F5224.2-16x8(8)-8.dxf"
+        }
+      },
+      "demand": 8
+    },
+    {
+      "base": {
+        "id": 5,
+        "shape": {
+          "dxf": "D:\\dev\\Nesting C++\\assets\\242012\\6-F5224.2-16x20(1)-1.dxf"
+        }
+      },
+      "demand": 1
+    }
+  ],
+  "bins": [
+    {
+      "base": {
+        "id": 0,
+        "shape": {
+          "type": "rectangle",
+          "data": {
+            "x_min": 0.0,
+            "y_min": 0.0,
+            "width": 12000.0,
+            "height": 2200.0
+          }
+        },
+        "zones": []
+      },
+      "stock": 5,
+      "cost": 0
+    }
+  ]
+}
