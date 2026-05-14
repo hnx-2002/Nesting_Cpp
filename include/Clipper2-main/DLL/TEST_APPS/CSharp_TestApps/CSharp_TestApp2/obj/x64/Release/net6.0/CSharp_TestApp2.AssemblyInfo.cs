@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CSharp_TestApp2")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+72f55a8eb3939147cdf13fcf2c0d15f9c21e4628")]
 [assembly: System.Reflection.AssemblyProductAttribute("CSharp_TestApp2")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CSharp_TestApp2")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
